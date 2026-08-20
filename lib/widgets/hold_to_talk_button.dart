@@ -2,16 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 
-/// Push-to-talk control: hold to talk, release to stop.
-///
-/// Clearly shows when the phone microphone is active.
 class HoldToTalkButton extends StatefulWidget {
   const HoldToTalkButton({
     super.key,
     required this.onStart,
     required this.onStop,
     this.enabled = true,
-    this.label = 'Hold to Talk',
+    this.label = 'Talk to Baby',
   });
 
   final Future<void> Function() onStart;
@@ -24,72 +21,76 @@ class HoldToTalkButton extends StatefulWidget {
 }
 
 class _HoldToTalkButtonState extends State<HoldToTalkButton> {
-  bool _pressed = false;
-  bool _sending = false;
+  bool _talking = false;
+  bool _busy = false;
 
-  Future<void> _handlePress() async {
-    if (!widget.enabled || _pressed || _sending) return;
+  Future<void> _toggleTalk() async {
+    if (!widget.enabled || _busy) return;
+
     setState(() {
-      _pressed = true;
-      _sending = true;
+      _busy = true;
     });
-    try {
-      await widget.onStart();
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
 
-  Future<void> _handleRelease() async {
-    if (!_pressed) return;
-    setState(() => _pressed = false);
-    await widget.onStop();
+    try {
+      if (_talking) {
+        await widget.onStop();
+
+        if (mounted) {
+          setState(() {
+            _talking = false;
+          });
+        }
+      } else {
+        await widget.onStart();
+
+        if (mounted) {
+          setState(() {
+            _talking = true;
+          });
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final active = _pressed;
-    final color = active ? Colors.white : Theme.of(context).colorScheme.primary;
-    final background = active
+    final background = _talking
         ? AppTheme.danger
         : Theme.of(context).colorScheme.primary;
 
-    return Listener(
-      onPointerDown: (_) => _handlePress(),
-      onPointerUp: (_) => _handleRelease(),
-      onPointerCancel: (_) => _handleRelease(),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        height: 64,
-        decoration: BoxDecoration(
-          color: widget.enabled ? background : Colors.grey.shade300,
-          borderRadius: BorderRadius.circular(18),
+    return SizedBox(
+      height: 64,
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: widget.enabled ? _toggleTalk : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              active ? Icons.mic : Icons.mic_none,
-              color: widget.enabled ? color : Colors.grey.shade500,
-              size: 26,
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                active
-                    ? 'Microphone Active\nSpeaking Through Robot'
-                    : _sending
-                        ? 'Connecting...'
-                        : widget.label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: widget.enabled ? color : Colors.grey.shade500,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
+        icon: Icon(
+          _talking ? Icons.mic : Icons.mic_none,
+          size: 26,
+        ),
+        label: Text(
+          _busy
+              ? 'Connecting...'
+              : _talking
+              ? 'Talking Through Robot\nTap to Stop'
+              : '${widget.label}\nTap to Start',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
         ),
       ),
     );

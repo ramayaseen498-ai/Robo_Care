@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:mjpeg_stream/mjpeg_stream.dart';
 import '../../app/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../providers/camera_provider.dart';
@@ -215,27 +215,18 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
         ),
       );
     }
+    final streamUrl = ref.read(cameraServiceProvider).streamUrl;
+
     return _StreamContainer(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.videocam, size: 56),
-          const SizedBox(height: 12),
-          const Text(
-            'Live camera feed',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Stream placeholder (mock mode)',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Connection state: ${robot.isConnected ? 'Connected' : 'Disconnected'}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child:MJPEGStreamScreen(
+          streamUrl: streamUrl,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.contain,
+          showLiveIcon: false,
+        ),
       ),
     );
   }

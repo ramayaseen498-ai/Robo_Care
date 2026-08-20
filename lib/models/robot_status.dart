@@ -39,22 +39,80 @@ class RobotStatus {
   final int? progressPercent;
 
   factory RobotStatus.fromJson(Map<String, dynamic> json) {
+    final navigationRaw = json['navigation'];
+
+    final navigation = navigationRaw is Map
+        ? Map<String, dynamic>.from(navigationRaw)
+        : <String, dynamic>{};
+
+    final arduinoConnected =
+        json['arduino_connected'] as bool? ?? false;
+
+    final navigationRunning =
+        navigation['running'] as bool? ?? false;
+
+    final navigationReturning =
+        navigation['returning'] as bool? ?? false;
+
+    final navigationStatus =
+    navigation['status']?.toString();
+
+    final navigationError =
+    navigation['error']?.toString();
+
+    final arduinoError =
+    json['arduino_error']?.toString();
+
+    final processingError =
+    json['processing_error']?.toString();
+
+    RobotState state;
+
+    if (!arduinoConnected) {
+      state = RobotState.offline;
+    } else if (navigationError != null &&
+        navigationError.isNotEmpty) {
+      state = RobotState.error;
+    } else if (navigationReturning) {
+      state = RobotState.returningHome;
+    } else if (navigationRunning) {
+      state = RobotState.searching;
+    } else {
+      state = RobotState.ready;
+    }
+
     return RobotStatus(
-      connected: json['connected'] as bool? ?? false,
-      state: RobotState.fromString(json['state'] as String?),
-      currentTask: json['current_task'] as String?,
-      batteryPercent: json['battery_percent'] as int?,
-      cleaningMode: CleaningMode.fromString(json['cleaning_mode'] as String?),
-      cameraActive: json['camera_active'] as bool? ?? false,
-      talkActive: json['talk_active'] as bool? ?? false,
-      lullabyActive: json['lullaby_active'] as bool? ?? false,
-      babyMonitorActive: json['baby_monitor_active'] as bool? ?? false,
+      connected: arduinoConnected,
+      state: state,
+
+      currentTask: navigationRunning ||
+          navigationReturning
+          ? navigationStatus
+          : null,
+
+      batteryPercent: null,
+
+      cleaningMode: navigationRunning
+          ? CleaningMode.normal
+          : CleaningMode.none,
+
+      cameraActive:
+      json['camera_running'] as bool? ?? false,
+
+      talkActive: false,
+      lullabyActive: false,
+      babyMonitorActive: false,
+
       cryDetectionMode:
-          CryDetectionMode.fromString(json['cry_detection_mode'] as String?),
-      lastError: json['last_error'] as String?,
-      deepCleaningZone: json['deep_cleaning_zone'] as String?,
-      objectsCollected: json['objects_collected'] as int?,
-      progressPercent: json['progress_percent'] as int?,
+      CryDetectionMode.manual,
+
+      lastError: navigationError ??
+          arduinoError ??
+          processingError,
+
+      deepCleaningZone: null,
+      objectsCollected: null,
+      progressPercent: null,
     );
   }
 

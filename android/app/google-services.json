@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "32004094599",
+    "project_id": "robocare-bc09e",
+    "storage_bucket": "robocare-bc09e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:32004094599:android:1ee11b043d568270561622",
+        "android_client_info": {
+          "package_name": "com.robocare.robocare"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALGlNTM9N4w5wlsnJW66w03bzMIxeI7MU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

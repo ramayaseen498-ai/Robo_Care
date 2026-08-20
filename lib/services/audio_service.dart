@@ -1,12 +1,11 @@
+import 'dart:async';
+
 import 'package:permission_handler/permission_handler.dart';
+import 'package:record/record.dart';
+import 'package:web_socket_channel/io.dart';
 
 import '../core/network/robot_config.dart';
 
-/// Contract for audio features: push-to-talk and lullaby playback.
-///
-/// Basic talk/lullaby commands are handled by the robot API service.
-/// This service is the seam where real microphone/speaker streaming will
-/// be integrated on a future milestone.
 abstract class AudioService {
   Future<bool> requestMicrophonePermission();
   Future<void> startTalk();
@@ -16,7 +15,6 @@ abstract class AudioService {
   void dispose();
 }
 
-/// Development audio service - always "allowed" with no real streaming.
 class MockAudioService implements AudioService {
   @override
   Future<bool> requestMicrophonePermission() async => true;
@@ -37,12 +35,19 @@ class MockAudioService implements AudioService {
   void dispose() {}
 }
 
-/// Requests microphone permission and will host the real streaming
-/// implementation on a future milestone.
 class RobotAudioService implements AudioService {
-  RobotAudioService({required this.config});
+  RobotAudioService({
+    required this.config,
+  });
 
   final RobotConfig config;
+
+  final AudioRecorder _recorder = AudioRecorder();
+
+  IOWebSocketChannel? _talkChannel;
+  StreamSubscription<List<int>>? _audioSubscription;
+
+  bool _talking = false;
 
   @override
   Future<bool> requestMicrophonePermission() async {
@@ -52,12 +57,103 @@ class RobotAudioService implements AudioService {
 
   @override
   Future<void> startTalk() async {
-    // Two-way voice streaming integration lands here.
-    throw UnimplementedError('Two-way audio streaming is not implemented yet.');
+    if (_talking) return;
+
+    final allowed = await requestMicrophonePermission();
+
+    if (!allowed) {
+      throw Exception('Microphone permission denied.');
+    }
+
+    IOWebSocketChannel? channel;
+
+    try {
+      final uri = Uri.parse(
+        'ws://${config.ip}:${config.port}/audio/talk',
+      );
+
+      print('Connecting to audio WebSocket: $uri');
+
+      channel = IOWebSocketChannel.connect(
+        uri,
+        connectTimeout: const Duration(seconds: 5),
+      );
+
+      // Wait until Raspberry Pi actually accepts the connection
+      await channel.ready;
+
+      print('Audio WebSocket connected');
+
+      _talkChannel = channel;
+
+      final stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+      );
+
+      var totalBytes = 0;
+
+      _audioSubscription = stream.listen(
+            (audioData) {
+          final activeChannel = _talkChannel;
+
+          if (activeChannel == null) return;
+
+          activeChannel.sink.add(audioData);
+
+          totalBytes += audioData.length;
+
+          if (totalBytes % 32000 < audioData.length) {
+            print('Audio sent: $totalBytes bytes');
+          }
+        },
+        onError: (error) {
+          print('Microphone error: $error');
+        },
+      );
+
+      _talking = true;
+
+      print('Microphone streaming started');
+    } catch (e) {
+      print('START TALK ERROR: $e');
+
+      _talking = false;
+
+      await _audioSubscription?.cancel();
+      _audioSubscription = null;
+
+      try {
+        await _recorder.stop();
+      } catch (_) {}
+
+      try {
+        await channel?.sink.close();
+      } catch (_) {}
+
+      _talkChannel = null;
+
+      rethrow;
+    }
   }
 
   @override
-  Future<void> stopTalk() async {}
+  Future<void> stopTalk() async {
+    if (!_talking) return;
+
+    _talking = false;
+
+    await _audioSubscription?.cancel();
+    _audioSubscription = null;
+
+    await _recorder.stop();
+
+    await _talkChannel?.sink.close();
+    _talkChannel = null;
+  }
 
   @override
   Future<void> playLullaby() async {}
@@ -66,13 +162,18 @@ class RobotAudioService implements AudioService {
   Future<void> stopLullaby() async {}
 
   @override
-  void dispose() {}
+  void dispose() {
+    _audioSubscription?.cancel();
+    _talkChannel?.sink.close();
+    _recorder.dispose();
+  }
 }
 
-/// Convenience factory used by providers.
 AudioService buildAudioService({
   required RobotConfig config,
   required bool mockMode,
 }) {
-  return mockMode ? MockAudioService() : RobotAudioService(config: config);
+  return mockMode
+      ? MockAudioService()
+      : RobotAudioService(config: config);
 }

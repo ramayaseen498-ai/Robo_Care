@@ -70,7 +70,7 @@ class HttpRobotApiService implements RobotApiService {
   @override
   Future<RobotStatus> getStatus() async {
     try {
-      final response = await _dio.get<dynamic>('/robot/status');
+      final response = await _dio.get('/status');
       final data = response.data;
       if (data is! Map) {
         throw const RobotParseException('Robot returned an unexpected response.');
@@ -85,27 +85,32 @@ class HttpRobotApiService implements RobotApiService {
     }
   }
 
-  @override
-  Future<void> startCleaning() => _guard(() => _dio.post('/robot/start-cleaning'));
 
   @override
-  Future<void> startDeepCleaning() =>
-      _guard(() => _dio.post('/robot/start-deep-cleaning'));
+  Future startCleaning() =>
+      _guard(() => _dio.get('/navigation/start'));
+
 
   @override
-  Future<void> stop() => _guard(() => _dio.post('/robot/stop'));
+  Future startDeepCleaning() =>
+      _guard(() => _dio.get('/deep-cleaning/start'));
 
   @override
-  Future<void> emergencyStop() => _guard(() => _dio.post('/robot/emergency-stop'));
+  Future stop() =>
+      _guard(() => _dio.get('/navigation/stop'));
+
+  @override
+  Future emergencyStop() =>
+      _guard(() => _dio.get('/emergency-stop'));
 
   @override
   Future<void> resetEmergency() => _guard(() => _dio.post('/robot/reset-emergency'));
 
   @override
-  Future<void> cameraOn() => _guard(() => _dio.post('/camera/start'));
+  Future<void> cameraOn() async {}
 
   @override
-  Future<void> cameraOff() => _guard(() => _dio.post('/camera/stop'));
+  Future<void> cameraOff() async {}
 
   @override
   Future<void> startTalk() => _guard(() => _dio.post('/audio/talk/start'));
@@ -114,8 +119,11 @@ class HttpRobotApiService implements RobotApiService {
   Future<void> stopTalk() => _guard(() => _dio.post('/audio/talk/stop'));
 
   @override
-  Future<void> playLullaby() => _guard(() => _dio.post('/audio/lullaby/play'));
-
+  Future<void> playLullaby() async {
+    await _guard(
+          () => _dio.get('/audio/lullaby/play'),
+    );
+  }
   @override
   Future<void> stopLullaby() => _guard(() => _dio.post('/audio/lullaby/stop'));
 
@@ -137,14 +145,7 @@ class HttpRobotApiService implements RobotApiService {
   }
 
   @override
-  Future<void> connect() async {
-    try {
-      await _webSocket.connect();
-    } on DioException {
-      rethrow;
-    } catch (_) {
-      throw const RobotNetworkException('Cannot reach the robot.');
-    }
+  Future connect() async {
     await getStatus();
   }
 

@@ -3,14 +3,13 @@ import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 
 import '../app/routes.dart';
 import '../core/constants/app_constants.dart';
 import '../core/navigation/app_navigator.dart';
-
+import 'package:flutter/material.dart';
 /// Handles all notifications.
 ///
 /// Local notifications (via flutter_local_notifications) power the
@@ -20,7 +19,7 @@ import '../core/navigation/app_navigator.dart';
 /// app when Firebase is not configured yet.
 class NotificationService {
   final FlutterLocalNotificationsPlugin _local =
-      FlutterLocalNotificationsPlugin();
+  FlutterLocalNotificationsPlugin();
   bool _localReady = false;
   bool _firebaseReady = false;
 
@@ -51,18 +50,28 @@ class NotificationService {
 
   Future<void> _initializeFirebase() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final configured =
-          prefs.getBool(AppConstants.firebaseConfiguredPrefsKey) ?? false;
-      if (!configured) return;
       await Firebase.initializeApp();
+
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      final token = await messaging.getToken();
+      debugPrint('FCM TOKEN: $token');
+      await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
       FirebaseMessaging.onMessage.listen(_handleFcmMessage);
+
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
-        _handleFcmMessage(message, openedFromBackground: true);
+        _handleFcmMessage(
+          message,
+          openedFromBackground: true,
+        );
       });
+
       _firebaseReady = true;
+
       debugPrint('Firebase messaging enabled.');
     } catch (e) {
       debugPrint('Firebase not configured: $e');
@@ -75,11 +84,11 @@ class NotificationService {
     try {
       await _local
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
       await _local
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
+          IOSFlutterLocalNotificationsPlugin>()
           ?.requestPermissions(alert: true, badge: true, sound: true);
     } catch (e) {
       debugPrint('Notification permission request failed: $e');
@@ -92,22 +101,22 @@ class NotificationService {
     if (!_localReady) return;
     final actions = autoLullaby
         ? <AndroidNotificationAction>[
-            const AndroidNotificationAction(
-              'open_camera',
-              'Open Camera',
-              showsUserInterface: true,
-            ),
-            const AndroidNotificationAction('stop_lullaby', 'Stop Lullaby'),
-          ]
+      const AndroidNotificationAction(
+        'open_camera',
+        'Open Camera',
+        showsUserInterface: true,
+      ),
+      const AndroidNotificationAction('stop_lullaby', 'Stop Lullaby'),
+    ]
         : <AndroidNotificationAction>[
-            const AndroidNotificationAction(
-              'open_camera',
-              'Open Camera',
-              showsUserInterface: true,
-            ),
-            const AndroidNotificationAction('talk', 'Talk'),
-            const AndroidNotificationAction('play_lullaby', 'Play Lullaby'),
-          ];
+      const AndroidNotificationAction(
+        'open_camera',
+        'Open Camera',
+        showsUserInterface: true,
+      ),
+      const AndroidNotificationAction('talk', 'Talk'),
+      const AndroidNotificationAction('play_lullaby', 'Play Lullaby'),
+    ];
     final details = AndroidNotificationDetails(
       AppConstants.cryNotificationChannelId,
       AppConstants.cryNotificationChannelName,
@@ -122,7 +131,7 @@ class NotificationService {
       'Baby Cry Detected',
       autoLullaby
           ? 'RoboCare detected possible crying.\nA lullaby has been started '
-              'automatically.'
+          'automatically.'
           : 'RoboCare detected possible crying.',
       NotificationDetails(
         android: details,
@@ -139,19 +148,38 @@ class NotificationService {
     _openRoute(response.payload);
   }
 
-  void _handleFcmMessage(RemoteMessage message, {bool openedFromBackground = false}) {
+  void _handleFcmMessage(
+      RemoteMessage message, {
+        bool openedFromBackground = false,
+      }) {
     final data = message.data;
-    if (data['type'] == 'BABY_CRY_DETECTED' && !openedFromBackground) {
-      final autoLullaby = data['mode'] == 'AUTO_LULLABY';
-      showBabyCryDetected(autoLullaby: autoLullaby);
+
+    if (openedFromBackground) {
+      _openRoute(
+        jsonEncode({
+          'route': AppRoutes.camera,
+          'type': data['type'] ?? 'BABY_CRY_DETECTED',
+        }),
+      );
       return;
     }
-    if (openedFromBackground) {
-      _openRoute(jsonEncode({
-        'route': AppRoutes.camera,
-        'type': data['type'] ?? 'BABY_CRY_DETECTED',
-      }));
-    }
+
+    final isBabyCry =
+        data['type'] == 'BABY_CRY_DETECTED' ||
+            message.notification?.title == 'Baby Cry Detected';
+
+    if (!isBabyCry) return;
+
+    final autoLullaby =
+        data['mode'] == 'AUTO_LULLABY';
+
+    // Android system notification.
+    showBabyCryDetected(
+      autoLullaby: autoLullaby,
+    );
+
+    // Notification banner inside RoboCare.
+    _showInAppCryBanner();
   }
 
   void _openRoute(String? payload) {
@@ -170,6 +198,49 @@ class NotificationService {
     if (navigator == null) return;
     navigator.pushNamed(route);
   }
+  void _showInAppCryBanner() {
+    final context = appNavigatorKey.currentState?.overlay?.context;
 
+    if (context == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger.hideCurrentMaterialBanner();
+
+    messenger.showMaterialBanner(
+      MaterialBanner(
+        leading: const Icon(
+          Icons.child_care,
+          color: Colors.red,
+          size: 32,
+        ),
+        content: const Text(
+          'Baby Cry Detected\n'
+              'RoboCare detected possible crying.',
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              messenger.hideCurrentMaterialBanner();
+            },
+            child: const Text('Dismiss'),
+          ),
+          TextButton(
+            onPressed: () {
+              messenger.hideCurrentMaterialBanner();
+
+              appNavigatorKey.currentState?.pushNamed(
+                AppRoutes.camera,
+              );
+            },
+            child: const Text('Open Camera'),
+          ),
+        ],
+      ),
+    );
+  }
   void dispose() {}
 }

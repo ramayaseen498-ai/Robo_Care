@@ -42,10 +42,18 @@ final robotApiServiceProvider = Provider<RobotApiService>((ref) {
 final audioServiceProvider = Provider<AudioService>((ref) {
   final config =
       ref.watch(robotConfigProvider).valueOrNull ?? RobotConfig.defaults();
-  final mockMode = ref.watch(mockModeProvider);
-  return buildAudioService(config: config, mockMode: mockMode);
-});
 
+  final mockMode = ref.watch(mockModeProvider);
+
+  final service = buildAudioService(
+    config: config,
+    mockMode: mockMode,
+  );
+
+  ref.onDispose(service.dispose);
+
+  return service;
+});
 final cameraServiceProvider = Provider<CameraService>((ref) {
   final config =
       ref.watch(robotConfigProvider).valueOrNull ?? RobotConfig.defaults();

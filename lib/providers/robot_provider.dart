@@ -261,16 +261,29 @@ class RobotNotifier extends Notifier<RobotUiState> {
         () => ref.read(robotApiServiceProvider).cameraOff(),
       );
 
-  Future<void> startTalk() => _runCommand(
-        AppConstants.cmdStartTalk,
-        () => ref.read(robotApiServiceProvider).startTalk(),
+  Future<void> startTalk() async {
+    try {
+      await ref.read(audioServiceProvider).startTalk();
+    } catch (e) {
+      state = state.copyWith(
+        lastError: 'Talk failed: $e',
+        lastCommandFailed: true,
       );
 
-  Future<void> stopTalk() => _runCommand(
-        AppConstants.cmdStopTalk,
-        () => ref.read(robotApiServiceProvider).stopTalk(),
-      );
+      rethrow;
+    }
+  }
 
+  Future<void> stopTalk() async {
+    try {
+      await ref.read(audioServiceProvider).stopTalk();
+    } catch (e) {
+      state = state.copyWith(
+        lastError: 'Stop talk failed: $e',
+        lastCommandFailed: true,
+      );
+    }
+  }
   Future<void> playLullaby() => _runCommand(
         AppConstants.cmdPlayLullaby,
         () => ref.read(robotApiServiceProvider).playLullaby(),

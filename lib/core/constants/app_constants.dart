@@ -15,9 +15,9 @@ class AppConstants {
   static const String firebaseConfiguredPrefsKey = 'firebase_configured';
 
   // Default robot endpoint configuration.
-  static const String defaultRobotIp = '192.168.1.100';
-  static const int defaultRobotPort = 8000;
-  static const bool defaultMockMode = true;
+  static const String defaultRobotIp = '172.23.113.158';
+  static const int defaultRobotPort = 5000;
+  static const bool defaultMockMode = false;
 
   // Robot command strings (used by the Raspberry Pi protocol).
   static const String cmdStartCleaning = 'START_CLEANING';

@@ -250,7 +250,10 @@ class RobotNotifier extends Notifier<RobotUiState> {
         AppConstants.cmdStop,
         () => ref.read(robotApiServiceProvider).stop(),
       );
-
+  Future<void> manualMove(String command) => _runCommand(
+    command,
+        () => ref.read(robotApiServiceProvider).manualMove(command),
+  );
   Future<void> cameraOn() => _runCommand(
         AppConstants.cmdCameraOn,
         () => ref.read(robotApiServiceProvider).cameraOn(),

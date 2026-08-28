@@ -188,7 +188,10 @@ class MockRobotApiService implements RobotApiService {
       }
     });
   }
-
+  @override
+  Future<void> manualMove(String command) async {
+    await _networkDelay();
+  }
   @override
   Future<void> emergencyStop() async {
     _cancelSequence();

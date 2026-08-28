@@ -99,6 +99,18 @@ class HttpRobotApiService implements RobotApiService {
   Future stop() =>
       _guard(() => _dio.get('/navigation/stop'));
 
+
+
+  @override
+  Future<void> manualMove(String command) =>
+      _guard(
+            () => _dio.post(
+          '/movement',
+          data: {
+            'command': command,
+          },
+        ),
+      );
   @override
   Future emergencyStop() =>
       _guard(() => _dio.get('/emergency-stop'));

@@ -20,6 +20,8 @@ abstract class RobotApiService {
 
   Future<void> stop();
 
+  Future<void> manualMove(String command);
+
   Future<void> emergencyStop();
 
   Future<void> resetEmergency();

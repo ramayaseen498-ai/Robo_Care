@@ -27,6 +27,7 @@ class NotificationService {
   /// Safe to call repeatedly; never throws.
   Future<void> initialize() async {
     await _initializeLocal();
+    await requestPermission();
     await _initializeFirebase();
   }
 
